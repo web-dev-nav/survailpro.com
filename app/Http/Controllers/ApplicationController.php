@@ -60,7 +60,7 @@ class ApplicationController extends Controller
             'criminal_record' => 'required|in:yes,no',
 
             // File Upload
-            'resume' => 'nullable|file|mimes:pdf,docx,doc|max:10240', // 10MB max
+            'resume' => 'required|file|mimes:pdf,docx,doc|max:10240', // 10MB max
 
             // Agreement
             'agree_terms' => 'required|accepted',
@@ -78,6 +78,7 @@ class ApplicationController extends Controller
             'expected_wages.required' => 'Please enter your expected wages.',
             'expected_wages.string' => 'Expected wages must be text (e.g., $18.20/hour, Negotiable).',
             'expected_wages.max' => 'Expected wages cannot exceed 100 characters.',
+            'resume.required' => 'Please attach your resume (PDF or Word document).',
             'resume.mimes' => 'Invalid file type. Only PDF or Word documents are accepted (.pdf, .docx, .doc)',
             'resume.max' => 'Resume file size cannot exceed 10MB.',
             'resume.file' => 'Resume must be a valid file.',

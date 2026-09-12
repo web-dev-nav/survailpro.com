@@ -466,10 +466,10 @@
                             </div>
                             <div>
                                 <label for="resume" class="block text-sm font-medium text-gray-700 mb-2">
-                                    Upload Resume (Optional)
+                                    Upload Resume *
                                     <span class="text-xs font-normal text-red-600">- PDF or Word only</span>
                                 </label>
-                                <div class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-lg hover:border-survail-green transition-colors">
+                                <div id="resume-dropzone" class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-lg hover:border-survail-green transition-colors">
                                     <div class="space-y-1 text-center">
                                         <svg class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48">
                                             <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
@@ -487,7 +487,19 @@
                                         </p>
                                     </div>
                                 </div>
-                                <div id="file-name" class="mt-2 text-sm text-gray-600 hidden"></div>
+                                <div id="file-name" class="mt-2 hidden items-center justify-between gap-3 rounded-lg border border-green-300 bg-green-50 px-4 py-3">
+                                    <span class="flex min-w-0 items-center gap-2 text-sm text-green-800">
+                                        <svg class="h-5 w-5 flex-shrink-0 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                        </svg>
+                                        <span id="file-name-text" class="truncate font-medium"></span>
+                                        <span id="file-size-text" class="flex-shrink-0 text-xs text-green-700"></span>
+                                    </span>
+                                    <button type="button" id="remove-file" class="flex-shrink-0 text-sm font-medium text-red-600 underline hover:text-red-700">Remove</button>
+                                </div>
+                                @error('resume')
+                                    <p class="mt-2 text-sm font-medium text-red-600">{{ $message }}</p>
+                                @enderror
                             </div>
                         </div>
                     </div>
@@ -734,18 +746,29 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    // Phone number formatting and validation
-    const phoneInput = document.getElementById('phone');
-    if (phoneInput) {
-        phoneInput.addEventListener('input', function() {
-            // Remove non-numeric characters except + and -
-            this.value = this.value.replace(/[^\d\+\-\s\(\)]/g, '');
-        });
-    }
+    // (Phone formatting is handled by the formatPhoneNumber handler above.)
 
     // File upload security
-    fileInput.addEventListener('change', function(e) {
-        const file = e.target.files[0];
+    const fileNameText = document.getElementById('file-name-text');
+    const fileSizeText = document.getElementById('file-size-text');
+    const removeFileButton = document.getElementById('remove-file');
+    const dropzone = document.getElementById('resume-dropzone');
+
+    function clearSelectedFile() {
+        fileInput.value = '';
+        fileNameDisplay.classList.add('hidden');
+        fileNameDisplay.classList.remove('flex');
+    }
+
+    function formatFileSize(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    // Validates a chosen file and shows it in the confirmation panel.
+    // Returns false (and clears the input) if the file is rejected.
+    function handleSelectedFile(file) {
         if (file) {
             // Check file size (10MB limit)
             if (file.size > 10 * 1024 * 1024) {
@@ -756,9 +779,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     confirmButtonColor: '#0026c0',
                     confirmButtonText: 'OK'
                 });
-                e.target.value = '';
-                fileNameDisplay.classList.add('hidden');
-                return;
+                clearSelectedFile();
+                return false;
             }
 
             // Check file type by extension and MIME type
@@ -779,9 +801,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     confirmButtonColor: '#dc2626',
                     confirmButtonText: 'OK, Got It'
                 });
-                e.target.value = '';
-                fileNameDisplay.classList.add('hidden');
-                return;
+                clearSelectedFile();
+                return false;
             }
 
             // Check for suspicious filenames
@@ -797,22 +818,84 @@ document.addEventListener('DOMContentLoaded', function() {
                         confirmButtonColor: '#dc2626',
                         confirmButtonText: 'OK'
                     });
-                    e.target.value = '';
-                    fileNameDisplay.classList.add('hidden');
-                    return;
+                    clearSelectedFile();
+                    return false;
                 }
             }
 
             // Show selected file name
-            fileNameDisplay.textContent = `Selected: ${file.name}`;
+            fileNameText.textContent = file.name;
+            fileSizeText.textContent = `(${formatFileSize(file.size)})`;
             fileNameDisplay.classList.remove('hidden');
+            fileNameDisplay.classList.add('flex');
+            return true;
         } else {
-            fileNameDisplay.classList.add('hidden');
+            clearSelectedFile();
+            return false;
+        }
+    }
+
+    fileInput.addEventListener('change', function(e) {
+        handleSelectedFile(e.target.files[0]);
+    });
+
+    removeFileButton.addEventListener('click', clearSelectedFile);
+
+    // The dropzone advertises drag and drop, so actually implement it.
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        dropzone.addEventListener(eventName, function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        });
+    });
+
+    ['dragenter', 'dragover'].forEach(eventName => {
+        dropzone.addEventListener(eventName, function() {
+            dropzone.classList.add('border-survail-green', 'bg-green-50');
+        });
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+        dropzone.addEventListener(eventName, function() {
+            dropzone.classList.remove('border-survail-green', 'bg-green-50');
+        });
+    });
+
+    dropzone.addEventListener('drop', function(e) {
+        const droppedFile = e.dataTransfer.files[0];
+        if (!droppedFile) {
+            return;
+        }
+
+        // Put the dropped file into the real input so it submits with the form.
+        const transfer = new DataTransfer();
+        transfer.items.add(droppedFile);
+        fileInput.files = transfer.files;
+
+        if (!handleSelectedFile(droppedFile)) {
+            clearSelectedFile();
         }
     });
 
     // Form validation on submit
     form.addEventListener('submit', function(e) {
+        // Require a resume attachment
+        if (!fileInput.files || fileInput.files.length === 0) {
+            e.preventDefault();
+            Swal.fire({
+                title: 'Resume Required',
+                text: 'Please attach your resume (PDF or Word document) before submitting.',
+                icon: 'warning',
+                confirmButtonColor: '#0026c0',
+                confirmButtonText: 'OK'
+            });
+            dropzone.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            isSubmitting = false;
+            submitButton.disabled = false;
+            submitButton.textContent = 'Submit Application';
+            return false;
+        }
+
         // Check required work preferences
         const workPreferences = document.querySelectorAll('input[name="work_preference[]"]:checked');
         if (workPreferences.length === 0) {
