@@ -195,8 +195,14 @@ class ApplicationController extends Controller
             return redirect()->route('application')->with('success',
                 'Your application has been submitted successfully! We will review your application and contact you if you are selected for further consideration.');
 
-        } catch (\Exception $e) {
-            \Log::error('Application submission error: ' . $e->getMessage());
+        } catch (\Throwable $e) {
+            \Log::error('Application submission error: ' . $e->getMessage(), [
+                'exception' => get_class($e),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+                'had_resume' => $request->hasFile('resume'),
+                'trace' => $e->getTraceAsString(),
+            ]);
 
             return back()
                 ->withErrors(['submission' => 'There was an error processing your application. Please try again.'])
@@ -258,14 +264,31 @@ class ApplicationController extends Controller
             throw new \Exception('Invalid file type. Only PDF or Word documents are allowed.');
         }
 
-        // Scan file content for potential threats (basic check)
-        $fileContent = file_get_contents($file->getRealPath());
-        $suspiciousPatterns = ['<script', '<?php', '<%', 'javascript:', 'vbscript:'];
+        // Verify the file really is a PDF or Word document by its signature.
+        // (Scanning the raw bytes for strings like '<%' rejects almost every real
+        // PDF, since compressed streams contain those byte pairs by chance.)
+        $handle = fopen($file->getRealPath(), 'rb');
+        $magic = $handle ? fread($handle, 8) : '';
+        if ($handle) {
+            fclose($handle);
+        }
 
-        foreach ($suspiciousPatterns as $pattern) {
-            if (stripos($fileContent, $pattern) !== false) {
-                throw new \Exception('Potentially malicious file detected.');
-            }
+        $signatureMatches = match ($extension) {
+            'pdf' => str_starts_with($magic, '%PDF-'),
+            // .docx is a ZIP container; .doc is an OLE2 compound file
+            'docx' => str_starts_with($magic, "PK\x03\x04"),
+            'doc' => str_starts_with($magic, "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1")
+                || str_starts_with($magic, "PK\x03\x04"),
+            default => false,
+        };
+
+        if (!$signatureMatches) {
+            \Log::warning('File signature did not match extension', [
+                'filename' => $originalName,
+                'extension' => $extension,
+                'magic' => bin2hex($magic),
+            ]);
+            throw new \Exception('That file does not appear to be a valid PDF or Word document. Please re-save it and try again.');
         }
 
         // Store file DIRECTLY in public/resumes directory (no symlink needed)
