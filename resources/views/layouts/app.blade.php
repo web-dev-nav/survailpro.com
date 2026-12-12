@@ -317,6 +317,9 @@
                 <p class="text-gray-400">
                     &copy; {{ date('Y') }} SurVail Protection & Investigation Services. All rights reserved.
                 </p>
+                <p class="text-gray-300 text-sm font-semibold mt-2">
+                    MSG Agency Licence #11254381
+                </p>
                 <p class="text-white text-sm mt-2">
                     Built by <a href="https://brainandbolt.com/" target="_blank" rel="noopener noreferrer" class="text-white hover:text-gray-300 transition-colors">brainandbolt</a>
                 </p>
